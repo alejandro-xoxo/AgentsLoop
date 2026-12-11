@@ -1,0 +1,22 @@
+{
+  "salida": { "dir": "./agentsloop-out" },
+  "entorno": {
+    "tipo": "local",
+    "url": "http://localhost:3000",
+    "urlsProhibidas": ["^https?://(www\\.)?tu-dominio-de-produccion\\.com"]
+  },
+  "tope": { "vueltas": 5, "llamadas": 60 },
+  "examenOculto": true,
+  "copias": 3,
+  "roles": {
+    "coordinador": { "adaptador": "claude-code", "modelo": "opus" },
+    "examinado":   { "adaptador": "claude-code", "modelo": "haiku" },
+    "calificador": { "adaptador": "claude-code", "modelo": "sonnet" },
+    "evaluador":   { "adaptador": "claude-code", "modelo": "opus" },
+    "usuarioQA":   { "adaptador": "claude-code", "modelo": "sonnet" }
+  },
+  "adaptadores": {
+    "claude-code": { "comando": "claude", "args": [] },
+    "shell": { "comando": "mi-agente --prompt-file {{prompt_file}}" }
+  }
+}

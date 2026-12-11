@@ -1,0 +1,4 @@
+node_modules/
+agentsloop-out/
+agentsloop.config.json
+.DS_Store
