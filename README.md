@@ -35,3 +35,13 @@ Salida en `agentsloop-out/`: `skills/<nombre>/SKILL.md` (solo si llega a 100) y 
 - **C**: el rol `guardrail` convierte cada línea de `<prohibido>` en una regla de `guardrails/reglas.json`. Solo se activa si el patrón pasa sus propios ejemplos (detecta lo que viola, deja pasar lo que no). Comprobación para CI: `node runner/guardrails.mjs --check`.
 - Los criterios que sigue el sistema están en `criterios-sistema-agentes.md` (solo lo que dice el video).
 - Probado con el adaptador `mock`; `claude-code` y B2 con un navegador real siguen sin probarse contra un modelo.
+
+## Instalación rápida en cualquier proyecto
+```bash
+node /ruta/AgentsLoop/instalar.mjs                 # en el proyecto actual (./.claude/skills)
+node /ruta/AgentsLoop/instalar.mjs /ruta/proyecto  # en otro proyecto
+node /ruta/AgentsLoop/instalar.mjs --global        # para todos tus proyectos (~/.claude/skills)
+```
+Añade `--forzar` para sobrescribir. Instala dos skills, adaptadas de pstack (Lauren Tan, MIT):
+- `/crear-skill-verificacion`: genera la skill que maneja tu app como un usuario, con su feature map, y la prueba antes de entregarla.
+- `/mantener-skill-verificacion`: mantiene ese mapa al día cuando la app cambia.
