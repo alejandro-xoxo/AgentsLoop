@@ -166,7 +166,13 @@ try {
       if (fallosB.length) {
         exito = false;
         // El fallo de B vuelve a A como criterio nuevo: el evaluador lo ve y el cierre exige que B quede limpia.
-        examen.externos = [...(examen.externos ?? []), ...fallosB.map((f, i) => ({ id: `${f.origen}-${(examen.externos?.length ?? 0) + i + 1}`, descripcion: f.descripcion, comprobacion: f.comprobacion, visto: f.visto }))];
+        // Un mismo fallo no se vuelve a añadir como criterio: se actualiza lo que se vio la última vez.
+        examen.externos ??= [];
+        for (const f of fallosB) {
+          const ya = examen.externos.find((x) => x.origen === f.origen && x.comprobacion === f.comprobacion);
+          if (ya) ya.visto = f.visto;
+          else examen.externos.push({ id: `${f.origen}-${examen.externos.length + 1}`, origen: f.origen, descripcion: f.descripcion, comprobacion: f.comprobacion, visto: f.visto });
+        }
         escribir(join(carrera, 'examen.json'), examen);
         fila.accion = `fase B falla (${fallosB.length}): vuelve a A como criterio nuevo`;
       } else fila.accion += ' + fase B limpia';
