@@ -32,7 +32,11 @@ export default async function run({ rol, sistema = '', prompt }) {
     const actual = (prompt.match(/<skill-actual>([\s\S]*?)<\/skill-actual>/) || [])[1] || '';
     const generalizar = prompt.includes('FALLO_EXAMEN_OCULTO');
     const nueva = generalizar ? `${actual}\nREGLA-GENERAL: usa tipo(JEN-n): descripción` : `${actual}\nRESPUESTA-A1`;
-    return `<analisis>${generalizar ? 'Generalizo la regla.' : 'Añado la respuesta vista.'}</analisis>\n<skill>\n${nueva}\n</skill>\n<prohibido>\n</prohibido>`;
+    return `<analisis>${generalizar ? 'Generalizo la regla.' : 'Añado la respuesta vista.'}</analisis>\n<skill>\n${nueva}\n</skill>\n<prohibido>\n${generalizar ? '- Terminar el mensaje de commit con punto final' : ''}\n</prohibido>`;
   }
+  if (rol === 'guardrail') {
+    return JSON.stringify({ regla: { descripcion: 'El mensaje de commit no termina en punto', patron: '\\S\\.$', banderas: 'm', aplicaA: 'respuesta', extensiones: [], ejemplos: { viola: ['fix(JEN-1): algo.'], noViola: ['fix(JEN-1): algo'] } } });
+  }
+  if (rol === 'usuarioQA') return JSON.stringify({ pasos: [{ paso: 'abrir la página', visto: 'carga', ok: true }], fallos: [] });
   throw new Error(`rol sin simular: ${rol}`);
 }

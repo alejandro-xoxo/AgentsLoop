@@ -7,10 +7,10 @@ Tres mecanismos encadenados:
 A. AGENT EVALS      coordinador crea el examen → 3 agentes lo hacen con la skill → calificador puntúa
                     → evaluador corrige el SKILL.md → se repite hasta 100.
                     Examen oculto B (mismos criterios, otras tareas) para confirmar que el 100 es real.   [HECHO]
-B. FEEDBACK LOOP    B1 tests automáticos · B2 agente-usuario que usa la app (local o preview)             [PENDIENTE]
+B. FEEDBACK LOOP    B1 comandos del proyecto (typecheck, lint, tests) · B2 agente-usuario que usa la app   [HECHO]
                     Si falla, el fallo pasa a criterio nuevo y se vuelve a A.
-C. GUARDRAILS       Lo que nunca debe pasar se convierte en regla ejecutable.                              [PENDIENTE]
-                    Hoy el evaluador ya deja sus propuestas en propuesta-guardrails.md.
+C. GUARDRAILS       Lo que el evaluador marca como prohibido pasa a regla ejecutable (regex con ejemplos). [HECHO]
+                    Se aplican a cada respuesta y, con --check, a los archivos del proyecto (CI).
 ```
 
 ## Uso (desde la carpeta de cualquier proyecto)
@@ -28,3 +28,10 @@ Salida en `agentsloop-out/`: `skills/<nombre>/SKILL.md` (solo si llega a 100) y 
 - Topes configurables (`tope.vueltas`, `tope.llamadas`): si no llega a 100, se detiene y deja un borrador.
 - Agentes intercambiables: `adapters/` (claude-code, shell, mock). Entorno y modelos, en la configuración.
 - El adaptador `claude-code` aún no se ha probado contra un modelo real; el ciclo sí se probó con `mock`.
+
+## Fases B y C
+- **B1**: `verificacion.comandos` en la configuración. Tras llegar a 100, el ciclo los ejecuta; si uno falla, el fallo vuelve a A como criterio nuevo y no se da por logrado hasta que pasen.
+- **B2**: `qa.habilitado: true` y `qa.url`. El agente-usuario usa la app con un navegador. Se niega si la URL coincide con `entorno.urlsProhibidas`, o si no es local ni está en `entorno.urlsPreviewPermitidas`.
+- **C**: el rol `guardrail` convierte cada línea de `<prohibido>` en una regla de `guardrails/reglas.json`. Solo se activa si el patrón pasa sus propios ejemplos (detecta lo que viola, deja pasar lo que no). Comprobación para CI: `node runner/guardrails.mjs --check`.
+- Los criterios que sigue el sistema están en `criterios-sistema-agentes.md` (solo lo que dice el video).
+- Probado con el adaptador `mock`; `claude-code` y B2 con un navegador real siguen sin probarse contra un modelo.

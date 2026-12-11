@@ -9,6 +9,8 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cargarReglas, viola, incorporar } from './guardrails.mjs';
+import { correrComprobaciones, comprobarUrl, jsonAFallos } from './fases-b.mjs';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => {
@@ -29,6 +31,8 @@ const config = { ...base, ...usuario, tope: { ...base.tope, ...usuario.tope }, r
 if (typeof args.adaptador === 'string') for (const r of Object.keys(config.roles)) config.roles[r] = { ...config.roles[r], adaptador: args.adaptador };
 
 const objetivo = readFileSync(resolve(cwd, args.objetivo), 'utf8');
+const rutaReglas = resolve(cwd, config.guardrails?.archivo ?? 'guardrails/reglas.json');
+const reglas = cargarReglas(rutaReglas);   // fase C: reglas ejecutables que se aplican a cada respuesta
 const ahora = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const salida = resolve(cwd, config.salida.dir);
 const carrera = join(salida, 'runs', `${ahora}-${args.skill}`);
@@ -76,6 +80,11 @@ async function calificar(examen, tareas, respuestas) {
   const copias = respuestas.map((_, i) => {
     const c = res.copias?.find((x) => x.copia === i + 1)?.criterios ?? [];
     const criterios = examen.criterios.map((k) => c.find((x) => x.id === k.id) ?? { id: k.id, ok: false, motivo: 'sin calificar' });
+    // Fase C: las reglas de guardrails las decide el programa, no un modelo.
+    for (const r of reglas.filter((x) => x.aplicaA === 'respuesta')) {
+      const falla = viola(r, respuestas[i]);
+      criterios.push({ id: r.id, ok: !falla, motivo: falla ? `guardrail violado: ${r.descripcion}` : 'guardrail respetado' });
+    }
     return { copia: i + 1, criterios, nota: nota(criterios) };
   });
   return { copias, nota: Math.min(...copias.map((c) => c.nota)) };
@@ -83,6 +92,8 @@ async function calificar(examen, tareas, respuestas) {
 
 async function corregirSkill({ examen, skill, respuestas, calif, avisoOculto }) {
   const prompt = `# Objetivo de la skill\n${objetivo}\n\n<skill-actual>\n${skill}\n</skill-actual>\n\n# Criterios\n${JSON.stringify(examen.criterios, null, 2)}\n\n`
+    + (examen.externos?.length ? `# Criterios de la fase B (fallos reales vistos al comprobar o usar la app)\n${JSON.stringify(examen.externos, null, 2)}\n\n` : '')
+    + (reglas.length ? `# Guardrails activos (reglas ejecutables; violarlas baja la nota)\n${reglas.map((r) => `- ${r.id}: ${r.descripcion}`).join('\n')}\n\n` : '')
     + `# Tareas del examen que ves\n${textoTareas(examen.tareasA)}\n\n# Resultados\n`
     + respuestas.map((r, i) => `=== COPIA ${i + 1} (nota ${calif.copias[i].nota}) ===\n${r}\nCriterios: ${JSON.stringify(calif.copias[i].criterios)}`).join('\n\n')
     + (avisoOculto ? `\n\nFALLO_EXAMEN_OCULTO: con esta skill, ${avisoOculto}. No puedes ver ese examen. Generaliza la skill.` : '');
@@ -90,6 +101,26 @@ async function corregirSkill({ examen, skill, respuestas, calif, avisoOculto }) 
   const nueva = etiqueta(res, 'skill');
   if (!nueva) throw new Error('El evaluador no devolvió <skill>…</skill>');
   return { skill: nueva, analisis: etiqueta(res, 'analisis'), prohibido: etiqueta(res, 'prohibido').split('\n').map((l) => l.replace(/^-\s*/, '').trim()).filter(Boolean) };
+}
+
+// ---------- fase B: feedback loop (comprobaciones del proyecto + agente-usuario) ----------
+async function faseB() {
+  const fallos = [];
+  const comandos = config.verificacion?.comandos ?? [];
+  for (const r of correrComprobaciones(comandos, cwd)) {                      // B1
+    log(`          B1 ${r.ok ? '✓' : '✗'} ${r.comando}`);
+    if (!r.ok) fallos.push({ origen: 'B1', descripcion: `El comando "${r.comando}" falla`, comprobacion: `"${r.comando}" termina con código 0`, visto: r.salida });
+  }
+  if (config.qa?.habilitado) {                                                // B2
+    const url = config.qa.url ?? config.entorno?.url;
+    const problema = comprobarUrl(url, config.entorno);
+    if (problema) throw new Error(`B2 rechazada: ${problema}`);
+    const res = extraerJson(await llamar('usuarioQA', roles('usuario-qa'),
+      `# Objetivo\n${objetivo}\n\n# URL (local o preview)\n${url}\n\n# Recorrido\n${config.qa.recorrido ?? 'El que pide el objetivo.'}\n\n# Datos de prueba\n${JSON.stringify(config.qa.datosPrueba ?? {})}`));
+    for (const f of jsonAFallos(res)) fallos.push({ origen: 'B2', ...f });
+    log(`          B2 usuario-QA: ${jsonAFallos(res).length} fallo(s)`);
+  }
+  return fallos;
 }
 
 // ---------- ciclo ----------
@@ -130,6 +161,17 @@ try {
       }
     } else fila.accion = 'corregir la skill';
 
+    if (exito && ((config.verificacion?.comandos?.length) || config.qa?.habilitado)) {
+      const fallosB = await faseB();
+      if (fallosB.length) {
+        exito = false;
+        // El fallo de B vuelve a A como criterio nuevo: el evaluador lo ve y el cierre exige que B quede limpia.
+        examen.externos = [...(examen.externos ?? []), ...fallosB.map((f, i) => ({ id: `${f.origen}-${(examen.externos?.length ?? 0) + i + 1}`, descripcion: f.descripcion, comprobacion: f.comprobacion, visto: f.visto }))];
+        escribir(join(carrera, 'examen.json'), examen);
+        fila.accion = `fase B falla (${fallosB.length}): vuelve a A como criterio nuevo`;
+      } else fila.accion += ' + fase B limpia';
+    }
+
     if (!exito) {
       const c = await corregirSkill({ examen, skill, respuestas: respA, calif: califA, avisoOculto });
       skill = c.skill; estado.prohibido.push(...c.prohibido);
@@ -150,8 +192,22 @@ if (exito) {
   if (estado.resultado === 'en curso') estado.resultado = `NO LLEGÓ A 100 en ${config.tope.vueltas} vueltas`;
   escribir(join(dirSkill, 'SKILL.borrador.md'), skill);
 }
+if (estado.prohibido.length) {
+  // Fase C: lo prohibido pasa a regla ejecutable; solo se activa si el patrón pasa sus propios ejemplos.
+  const nuevas = [];
+  for (const linea of [...new Set(estado.prohibido)]) {
+    try {
+      const r = extraerJson(await llamar('guardrail', roles('guardrail'), `# Objetivo\n${objetivo}\n\n# Prohibido\n${linea}`));
+      if (r.regla) nuevas.push(r.regla);
+    } catch (e) { estado.guardrailsRechazados = [...(estado.guardrailsRechazados ?? []), { linea, motivo: e.message }]; }
+  }
+  const rechazadas = incorporar(rutaReglas, nuevas);
+  estado.guardrailsRechazados = [...(estado.guardrailsRechazados ?? []), ...rechazadas.map((x) => ({ linea: x.regla.descripcion, motivo: x.motivo }))];
+  estado.guardrailsActivados = nuevas.length - rechazadas.length;
+  log(`Guardrails: ${estado.guardrailsActivados} nuevo(s) en ${rutaReglas}${rechazadas.length ? ` · ${rechazadas.length} rechazado(s) por no pasar sus ejemplos` : ''}`);
+}
 if (estado.prohibido.length) escribir(join(carrera, 'propuesta-guardrails.md'), `# Cosas que el evaluador propone prohibir\n\n${[...new Set(estado.prohibido)].map((p) => `- ${p}`).join('\n')}\n`);
 guardar();
 log(`\n${estado.resultado} · ${llamadas} llamadas · registro en ${carrera}`);
-log(exito ? `Skill: ${archivoSkill}\nSiguiente: fase B (tests y usuario-QA) y fase C (guardrails) — aún no conectadas.` : `Borrador: ${join(dirSkill, 'SKILL.borrador.md')}`);
+log(exito ? `Skill: ${archivoSkill}\nFases B y C aplicadas.` : `Borrador: ${join(dirSkill, 'SKILL.borrador.md')}`);
 process.exit(exito ? 0 : 1);
