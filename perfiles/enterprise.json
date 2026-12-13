@@ -1,0 +1,35 @@
+{
+  "_nota": "Enterprise: los límites dependen del contrato. Valores completos; baja los topes si tu administrador fija un presupuesto. Valores orientativos, no medidos.",
+  "tope": {
+    "vueltas": 5,
+    "llamadas": 60
+  },
+  "copias": 3,
+  "examenOculto": true,
+  "roles": {
+    "coordinador": {
+      "adaptador": "claude-code",
+      "modelo": "opus"
+    },
+    "examinado": {
+      "adaptador": "claude-code",
+      "modelo": "haiku"
+    },
+    "calificador": {
+      "adaptador": "claude-code",
+      "modelo": "sonnet"
+    },
+    "evaluador": {
+      "adaptador": "claude-code",
+      "modelo": "opus"
+    },
+    "usuarioQA": {
+      "adaptador": "claude-code",
+      "modelo": "sonnet"
+    },
+    "guardrail": {
+      "adaptador": "claude-code",
+      "modelo": "sonnet"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "_nota": "Clave de API (se paga por token): topes de llamadas más estrictos porque cada llamada cuesta dinero directo. Valores orientativos, no medidos.",
+  "tope": {
+    "vueltas": 3,
+    "llamadas": 25
+  },
+  "copias": 3,
+  "examenOculto": true,
+  "roles": {
+    "coordinador": {
+      "adaptador": "claude-code",
+      "modelo": "sonnet"
+    },
+    "examinado": {
+      "adaptador": "claude-code",
+      "modelo": "haiku"
+    },
+    "calificador": {
+      "adaptador": "claude-code",
+      "modelo": "sonnet"
+    },
+    "evaluador": {
+      "adaptador": "claude-code",
+      "modelo": "sonnet"
+    },
+    "usuarioQA": {
+      "adaptador": "claude-code",
+      "modelo": "sonnet"
+    },
+    "guardrail": {
+      "adaptador": "claude-code",
+      "modelo": "haiku"
+    }
+  }
+}

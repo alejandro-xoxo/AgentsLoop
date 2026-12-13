@@ -3,7 +3,7 @@
 // el calificador puntúa, el evaluador corrige la skill y se repite hasta 100. Con examen oculto activado,
 // el 100 solo vale si también se saca 100 en un examen B que el evaluador nunca ve.
 //
-//   node runner/loop.mjs --skill nombre --objetivo objetivo.md [--config archivo.json] [--adaptador mock]
+//   node runner/loop.mjs --skill nombre --objetivo objetivo.md [--config archivo.json] [--perfil pro|max|team|enterprise|api] [--adaptador mock]
 //
 // Se ejecuta desde la carpeta de cualquier proyecto: la configuración y la salida son del proyecto, no de este repo.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -18,7 +18,7 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => {
   return a;
 }, []));
 if (!args.skill || !args.objetivo) {
-  console.error('Uso: node runner/loop.mjs --skill <nombre> --objetivo <archivo.md> [--config <json>] [--adaptador mock]');
+  console.error('Uso: node runner/loop.mjs --skill <nombre> --objetivo <archivo.md> [--config <json>] [--perfil pro|max|team|enterprise|api] [--adaptador mock]');
   process.exit(2);
 }
 
@@ -27,7 +27,17 @@ const cwd = process.cwd();
 const rutaConfig = resolve(cwd, typeof args.config === 'string' ? args.config : 'agentsloop.config.json');
 const base = JSON.parse(readFileSync(join(RAIZ, 'agentsloop.config.example.json'), 'utf8'));
 const usuario = existsSync(rutaConfig) ? JSON.parse(readFileSync(rutaConfig, 'utf8')) : {};
-const config = { ...base, ...usuario, tope: { ...base.tope, ...usuario.tope }, roles: { ...base.roles, ...usuario.roles } };
+// Perfil de plan (perfiles/<nombre>.json): --perfil pro|max|team|enterprise|api, o "perfil" en la configuración.
+// Orden: ejemplo < perfil < tu configuración. Lo que pongas en tu archivo siempre gana.
+const nombrePerfil = typeof args.perfil === 'string' ? args.perfil : usuario.perfil;
+let perfil = {};
+if (nombrePerfil) {
+  const rutaPerfil = join(RAIZ, 'perfiles', `${nombrePerfil}.json`);
+  if (!/^[a-z0-9-]+$/.test(nombrePerfil) || !existsSync(rutaPerfil)) { console.error(`Perfil desconocido: "${nombrePerfil}". Mira la carpeta perfiles/.`); process.exit(2); }
+  perfil = JSON.parse(readFileSync(rutaPerfil, 'utf8'));
+}
+const mezclar = (x, y) => ({ ...x, ...y, tope: { ...x.tope, ...y.tope }, roles: { ...x.roles, ...y.roles } });
+const config = mezclar(mezclar(base, perfil), usuario);
 if (typeof args.adaptador === 'string') for (const r of Object.keys(config.roles)) config.roles[r] = { ...config.roles[r], adaptador: args.adaptador };
 
 const objetivo = readFileSync(resolve(cwd, args.objetivo), 'utf8');
@@ -127,7 +137,7 @@ async function faseB() {
 const estado = { skill: args.skill, inicio: ahora, vueltas: [], resultado: 'en curso', prohibido: [] };
 const guardar = () => escribir(join(carrera, 'estado.json'), estado);
 
-log(`AgentsLoop · skill "${args.skill}" · examen oculto ${config.examenOculto ? 'activado' : 'apagado'} · tope ${config.tope.vueltas} vueltas / ${config.tope.llamadas} llamadas`);
+log(`AgentsLoop · ${nombrePerfil ? `perfil ${nombrePerfil} · ` : ''}skill "${args.skill}" · examen oculto ${config.examenOculto ? 'activado' : 'apagado'} · tope ${config.tope.vueltas} vueltas / ${config.tope.llamadas} llamadas`);
 const examen = extraerJson(await llamar('coordinador', roles('coordinador'), `# Objetivo de la skill\n${objetivo}`));
 escribir(join(carrera, 'examen.json'), examen);   // el coordinador no lo revisa: se guarda tal cual
 let skill = existsSync(archivoSkill) ? readFileSync(archivoSkill, 'utf8') : `---\nname: ${args.skill}\ndescription: ${objetivo.split('\n').find((l) => l.trim() && !l.startsWith('#'))?.slice(0, 160) ?? args.skill}\n---\n\n`;

@@ -21,6 +21,23 @@ node /ruta/AgentsLoop/runner/loop.mjs --skill commits --objetivo objetivo.md --a
 ```
 Salida en `agentsloop-out/`: `skills/<nombre>/SKILL.md` (solo si llega a 100) y `runs/<fecha>/` con el registro de cada vuelta.
 
+## Perfiles por plan (consumo)
+`--perfil` ajusta topes, copias, examen oculto y modelos al plan de Claude que tengas. Va entre el ejemplo y tu configuración: lo que escribas en `agentsloop.config.json` siempre gana.
+
+| Perfil | Vueltas / llamadas | Copias | Examen oculto | Modelos |
+|---|---|---|---|---|
+| `pro` | 2 / 15 | 2 | no | Sonnet y Haiku, sin Opus |
+| `max` | 4 / 40 | 3 | sí | Opus en coordinador y evaluador |
+| `team` | 3 / 30 | 3 | sí | Opus solo en el evaluador |
+| `enterprise` | 5 / 60 | 3 | sí | Opus en coordinador y evaluador |
+| `api` | 3 / 25 | 3 | sí | Sonnet y Haiku (se paga por token) |
+
+```bash
+node /ruta/AgentsLoop/runner/loop.mjs --skill commits --objetivo objetivo.md --perfil pro
+node /ruta/AgentsLoop/runner/loop.mjs --skill commits --objetivo objetivo.md --perfil pro --adaptador mock   # sin gastar
+```
+Los valores son orientativos, no medidos: los límites de cada plan cambian y dependen de tu contrato. Empieza con una vuelta, mira cuánto bajó tu cuota y sube los topes después.
+
 ## Reglas del sistema
 - El coordinador crea el examen y nadie lo revisa; el evaluador solo corrige la skill, nunca el examen.
 - La nota la calcula el programa a partir de criterios cumplidos/no cumplidos, no el modelo.
