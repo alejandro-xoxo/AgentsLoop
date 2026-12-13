@@ -1,11 +1,11 @@
 {
-  "_nota": "Cuenta Pro: la cuota se comparte con claude.ai y Claude Code y se agota rápido con Opus. Solo Sonnet y Haiku, pocas vueltas, sin examen oculto. Valores orientativos, no medidos.",
+  "_nota": "Cuenta Pro: la cuota se comparte con claude.ai y Claude Code y se agota rápido con Opus. Solo Sonnet y Haiku, pocas vueltas, con examen oculto. Valores orientativos, no medidos.",
   "tope": {
     "vueltas": 2,
     "llamadas": 15
   },
   "copias": 2,
-  "examenOculto": false,
+  "examenOculto": true,
   "roles": {
     "coordinador": {
       "adaptador": "claude-code",

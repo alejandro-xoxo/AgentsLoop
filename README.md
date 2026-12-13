@@ -26,7 +26,7 @@ Salida en `agentsloop-out/`: `skills/<nombre>/SKILL.md` (solo si llega a 100) y 
 
 | Perfil | Vueltas / llamadas | Copias | Examen oculto | Modelos |
 |---|---|---|---|---|
-| `pro` | 2 / 15 | 2 | no | Sonnet y Haiku, sin Opus |
+| `pro` | 2 / 15 | 2 | sí | Sonnet y Haiku, sin Opus |
 | `max` | 4 / 40 | 3 | sí | Opus en coordinador y evaluador |
 | `team` | 3 / 30 | 3 | sí | Opus solo en el evaluador |
 | `enterprise` | 5 / 60 | 3 | sí | Opus en coordinador y evaluador |
