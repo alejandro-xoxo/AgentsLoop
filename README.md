@@ -66,6 +66,7 @@ node /ruta/AgentsLoop/instalar.mjs --sin-pstack             # solo las skills de
 ```
 Necesita el comando `claude` (Claude Code). Si no está, el instalador te muestra los dos comandos para hacerlo a mano.
 
-Las skills propias son dos, adaptadas de pstack (Lauren Tan, MIT):
+Las skills propias son tres. Las dos primeras son adaptaciones de pstack (Lauren Tan, MIT):
 - `/crear-skill-verificacion`: genera la skill que maneja tu app como un usuario, con su feature map, y la prueba antes de entregarla.
 - `/mantener-skill-verificacion`: mantiene ese mapa al día cuando la app cambia.
+- `/usar-pstack`: dice qué skill de pstack usar según la tarea. La guía completa está en [`docs/guia-pstack.md`](docs/guia-pstack.md).
