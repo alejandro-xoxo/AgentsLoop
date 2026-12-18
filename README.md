@@ -59,6 +59,13 @@ node /ruta/AgentsLoop/instalar.mjs                 # en el proyecto actual (./.c
 node /ruta/AgentsLoop/instalar.mjs /ruta/proyecto  # en otro proyecto
 node /ruta/AgentsLoop/instalar.mjs --global        # para todos tus proyectos (~/.claude/skills)
 ```
-Añade `--forzar` para sobrescribir. Instala dos skills, adaptadas de pstack (Lauren Tan, MIT):
+Añade `--forzar` para sobrescribir. Además instala **pstack**, el plugin de Lauren Tan (MIT), en su versión oficial para Claude Code (marketplace `cursor/plugins`): poteto-mode, los principios de ingeniería, swarm, interrogate, unslop, tdd y el resto. Con `--global` queda para todos tus proyectos; si no, solo para el proyecto (en `.claude/settings.json`). Se instala como plugin, no se copia, así que siempre es la versión de Lauren.
+```bash
+node /ruta/AgentsLoop/instalar.mjs --global --solo-pstack   # solo pstack
+node /ruta/AgentsLoop/instalar.mjs --sin-pstack             # solo las skills de AgentsLoop
+```
+Necesita el comando `claude` (Claude Code). Si no está, el instalador te muestra los dos comandos para hacerlo a mano.
+
+Las skills propias son dos, adaptadas de pstack (Lauren Tan, MIT):
 - `/crear-skill-verificacion`: genera la skill que maneja tu app como un usuario, con su feature map, y la prueba antes de entregarla.
 - `/mantener-skill-verificacion`: mantiene ese mapa al día cuando la app cambia.
